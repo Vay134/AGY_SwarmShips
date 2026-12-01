@@ -13,24 +13,26 @@ const ASPECT = CELL_H / CELL_W;
 const canvas = document.getElementById('arena');
 const wrap = document.getElementById('arena-wrap');
 const telemetryEl = document.getElementById('telemetry');
-const demoControlsEl = document.getElementById('demo-controls');
-const btnLive = document.getElementById('btn-live');
-const btnDemo = document.getElementById('btn-demo');
+const hintEl = document.getElementById('hint');
 const ctx = canvas.getContext('2d');
 
 let dpr = window.devicePixelRatio || 1;
 const engine = new SwarmEngine({ cols: 140, rows: 40, aspect: ASPECT, demo: false });
 
-let liveMode = true;
 let connected = false;
 let pollInFlight = false;
-let latestSnapshot = null;
 
 function formatDuration(ms) {
     const totalSec = Math.max(0, Math.floor(ms / 1000));
     const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const s = String(totalSec % 60).padStart(2, '0');
     return `${m}:${s}`;
+}
+
+function dismissHint() {
+    if (hintEl && hintEl.style.opacity !== '0') {
+        hintEl.style.opacity = '0';
+    }
 }
 
 function resize() {
@@ -50,9 +52,9 @@ let dragLastX = 0;
 let dragLastY = 0;
 
 wrap.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.floating-controls')) return;
     dragging = true;
     engine.autoOrbit = false;
+    dismissHint();
     dragLastX = e.clientX;
     dragLastY = e.clientY;
     try { wrap.setPointerCapture(e.pointerId); } catch {}
@@ -71,34 +73,16 @@ wrap.addEventListener('pointerup', (e) => {
 });
 wrap.addEventListener('wheel', (e) => {
     e.preventDefault();
+    dismissHint();
     engine.zoomBy(e.deltaY > 0 ? 1.8 : -1.8);
 }, { passive: false });
-
-function setMode(isLive) {
-    liveMode = isLive;
-    btnLive.classList.toggle('active', liveMode);
-    btnDemo.classList.toggle('active', !liveMode);
-    demoControlsEl.style.display = liveMode ? 'none' : 'flex';
-    engine.setDemoMode(!liveMode);
-    if (liveMode && latestSnapshot) {
-        engine.syncFleet(latestSnapshot);
-    }
-}
-
-btnLive.addEventListener('click', () => setMode(true));
-btnDemo.addEventListener('click', () => setMode(false));
-document.getElementById('btn-launch').addEventListener('click', () => engine.launchAll());
-document.getElementById('btn-engage').addEventListener('click', () => engine.engageAll());
-document.getElementById('btn-fallback').addEventListener('click', () => engine.triggerFallback());
-document.getElementById('btn-dock').addEventListener('click', () => engine.dockAll());
 
 // MCP App SDK connection
 const app = new App({ name: 'Swarm Ships', version: '0.1.0' }, {});
 
 app.ontoolresult = (result) => {
     if (result?.structuredContent) {
-        latestSnapshot = result.structuredContent;
-        if (liveMode) engine.syncFleet(latestSnapshot);
+        engine.syncFleet(result.structuredContent);
     }
 };
 
@@ -114,23 +98,19 @@ async function initMcp() {
         const hostCtx = app.getHostContext();
         if (hostCtx?.theme) applyDocumentTheme(hostCtx.theme);
         if (hostCtx?.styles?.variables) applyHostStyleVariables(hostCtx.styles.variables);
-        setMode(true);
         pollLive();
     } catch {
-        // Standalone browser preview fallback
         connected = false;
-        setMode(false);
     }
 }
 
 async function pollLive() {
-    if (!connected || !liveMode || pollInFlight) return;
+    if (!connected || pollInFlight) return;
     pollInFlight = true;
     try {
         const res = await app.callServerTool({ name: 'poll_swarm_state', arguments: {} });
         if (res?.structuredContent) {
-            latestSnapshot = res.structuredContent;
-            if (liveMode) engine.syncFleet(latestSnapshot);
+            engine.syncFleet(res.structuredContent);
         }
     } catch {
         // Ignore transient poll errors
@@ -142,7 +122,7 @@ async function pollLive() {
 setInterval(pollLive, 750);
 
 function updateTelemetry(now) {
-    const ships = engine.getShips();
+    const ships = engine.getShips().filter((s) => !s.hidden);
     if (ships.length === 0) {
         telemetryEl.innerHTML = '<div class="empty-row">Idle · waiting for subagents</div>';
         return;

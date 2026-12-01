@@ -266,7 +266,11 @@ export class SwarmEngine {
                 target: null,
                 trail: [],
                 errorTimer: 0,
-                fireCooldown: 0
+                fireCooldown: 0,
+                dockPhase: null,
+                dockScale: 1,
+                hidden: false,
+                despawnAfterDock: false
             };
             this._initFlightPersonality(ship);
             if (ship.mode === 'engaging') {
@@ -325,7 +329,11 @@ export class SwarmEngine {
                     modeTimer: 999,
                     startedAt: info.startedAt || Date.now(),
                     errorTimer: 0,
-                    fireCooldown: 0
+                    fireCooldown: 0,
+                    dockPhase: null,
+                    dockScale: 1,
+                    hidden: false,
+                    despawnAfterDock: false
                 };
                 this._initFlightPersonality(ship);
                 this._spawnBurst3D(ship.x, ship.y, ship.z, '#38bdf8', 9, ['*', '+', ':']);
@@ -346,13 +354,22 @@ export class SwarmEngine {
             ship.action = info.action || ship.action;
             ship.startedAt = info.startedAt || ship.startedAt;
             ship.mode = nextMode;
+            ship.despawnAfterDock = false;
 
-            if (nextMode === 'engaging') {
-                if (!ship.target) {
-                    this._spawnTargetFor(ship, ship.action);
-                }
-            } else {
+            if (nextMode === 'docking') {
                 ship.target = null;
+                if (!ship.dockPhase) ship.dockPhase = 'approach';
+            } else {
+                ship.dockPhase = null;
+                ship.dockScale = 1;
+                ship.hidden = false;
+                if (nextMode === 'engaging') {
+                    if (!ship.target) {
+                        this._spawnTargetFor(ship, ship.action);
+                    }
+                } else {
+                    ship.target = null;
+                }
             }
 
             if (nextMode === 'fallback' && prevMode !== 'fallback') {
@@ -361,9 +378,17 @@ export class SwarmEngine {
             }
         });
 
-        for (const id of this.shipMap.keys()) {
+        for (const [id, ship] of this.shipMap.entries()) {
             if (!seen.has(id)) {
-                this.shipMap.delete(id);
+                if (ship.hidden) {
+                    this.shipMap.delete(id);
+                } else {
+                    ship.mode = 'docking';
+                    ship.target = null;
+                    ship.dockPhase = ship.dockPhase || 'approach';
+                    ship.despawnAfterDock = true;
+                    ship.action = 'docking...';
+                }
             }
         }
     }
@@ -380,6 +405,10 @@ export class SwarmEngine {
             s.mode = 'circling';
             s.target = null;
             s.errorTimer = 0;
+            s.dockPhase = null;
+            s.dockScale = 1;
+            s.hidden = false;
+            s.despawnAfterDock = false;
             s.action = 'launching from bay...';
             s.modeTimer = 2.4 + idx * 0.9;
             s.trail = [];
@@ -413,6 +442,8 @@ export class SwarmEngine {
             s.mode = 'docking';
             s.target = null;
             s.errorTimer = 0;
+            s.dockPhase = s.dockPhase || 'approach';
+            s.hidden = false;
             s.action = 'docked · ready';
             s.modeTimer = 999;
         }
@@ -520,6 +551,11 @@ export class SwarmEngine {
         const ships = this.getShips();
 
         for (const s of ships) {
+            if (s.mode === 'docking' && s.dockPhase === 'stowed') {
+                if (s.despawnAfterDock) this.shipMap.delete(s.id);
+                continue;
+            }
+
             if (this.demoMode) {
                 s.modeTimer -= clampedDt;
                 if (s.mode === 'fallback') {
@@ -577,10 +613,32 @@ export class SwarmEngine {
                     this._spawnBurst3D(s.target.x, s.target.y, s.target.z, s.color, 3, ['*', ':']);
                 }
             } else if (s.mode === 'docking') {
-                gx = s.dockSlot[0];
-                gy = s.dockSlot[1] + Math.sin(this.frameTick * 0.04 + s.phase) * 0.4;
-                gz = s.dockSlot[2];
-                maxSp = 10;
+                if (!s.dockPhase) s.dockPhase = 'approach';
+                if (s.dockPhase === 'approach') {
+                    gx = s.baySide * 2.2;
+                    gy = -4.8;
+                    gz = -6.2;
+                    maxSp = 12;
+                    const distApp = Math.hypot(gx - s.x, gy - s.y, gz - s.z);
+                    if (distApp < 2.6) {
+                        s.dockPhase = 'enter';
+                    }
+                } else if (s.dockPhase === 'enter') {
+                    gx = 0;
+                    gy = -0.85;
+                    gz = -1.6;
+                    maxSp = 6.5;
+                    const distBay = Math.hypot(gx - s.x, gy - s.y, gz - s.z);
+                    s.dockScale = Math.max(0.12, Math.min(1, distBay / 4.2));
+                    if (distBay < 1.1 || s.dockScale <= 0.18) {
+                        this._spawnBurst3D(0, -0.9, -1.6, '#34d399', 6, ['*', '+', ':']);
+                        s.dockPhase = 'stowed';
+                        s.hidden = true;
+                        s.trail = [];
+                        if (s.despawnAfterDock) this.shipMap.delete(s.id);
+                        continue;
+                    }
+                }
             } else {
                 // Randomized organic 3D patrol waypoints with sinusoidal weave
                 if (!s.patrolGoal) this._pickPatrolGoal(s);
@@ -631,32 +689,25 @@ export class SwarmEngine {
                     dvy += (s.y / cd) * push;
                     dvz += (s.z / cd) * push;
                 }
-            } else if (d < 1.5) {
-                dvx = dx * 2;
-                dvy = dy * 2;
-                dvz = 8;
             }
 
             const prevVx = s.vx;
             const prevVz = s.vz;
-            s.vx += (dvx - s.vx) * 2.8 * clampedDt;
-            s.vy += (dvy - s.vy) * 2.8 * clampedDt;
-            s.vz += (dvz - s.vz) * 2.8 * clampedDt;
+            const steerRate = s.mode === 'docking' ? 3.2 : 2.8;
+            s.vx += (dvx - s.vx) * steerRate * clampedDt;
+            s.vy += (dvy - s.vy) * steerRate * clampedDt;
+            s.vz += (dvz - s.vz) * steerRate * clampedDt;
 
-            if (s.mode !== 'fallback') {
+            if (s.mode === 'docking') {
+                s.roll += (0 - s.roll) * 4.5 * clampedDt;
+            } else if (s.mode !== 'fallback') {
                 const turn = (s.vx * prevVz - s.vz * prevVx) * 0.045;
                 s.roll += (Math.max(-1.05, Math.min(1.05, turn)) - s.roll) * 4.5 * clampedDt;
             }
 
-            if (s.mode === 'docking' && d < 1.5) {
-                s.x += dx * 2.5 * clampedDt;
-                s.y += dy * 2.5 * clampedDt;
-                s.z += dz * 2.5 * clampedDt;
-            } else {
-                s.x += s.vx * clampedDt;
-                s.y += s.vy * clampedDt;
-                s.z += s.vz * clampedDt;
-            }
+            s.x += s.vx * clampedDt;
+            s.y += s.vy * clampedDt;
+            s.z += s.vz * clampedDt;
 
             if (this.frameTick % 2 === 0) {
                 s.trail.unshift({ x: s.x, y: s.y, z: s.z });
@@ -942,7 +993,7 @@ export class SwarmEngine {
         const buy = uy * cr - ry * sr;
         const buz = uz * cr - rz * sr;
 
-        const sc = ship.scale;
+        const sc = ship.scale * (ship.dockScale ?? 1);
         const color = ship.mode === 'fallback'
             ? '#f87171'
             : (ship.mode === 'docking' ? '#34d399' : ship.color);
@@ -1051,6 +1102,7 @@ export class SwarmEngine {
         const labels = [];
 
         for (const s of this.shipMap.values()) {
+            if (s.hidden) continue;
             const c = s.mode === 'fallback'
                 ? '#f87171'
                 : (s.mode === 'docking' ? '#34d399' : s.color);

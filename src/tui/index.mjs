@@ -4,8 +4,6 @@ import { TelemetryCollector } from '../telemetry/collector.mjs';
 
 const ESC = '\x1b';
 const RESET = `${ESC}[0m`;
-const DIM = `${ESC}[2m`;
-const BOLD = `${ESC}[1m`;
 const colorCache = new Map();
 
 function hexToAnsi(hex) {
@@ -168,9 +166,9 @@ function drawFrame() {
         putOverlayText(lbl.sy, lbl.sx, lbl.text, lbl.color);
     }
 
-    const ships = engine.getShips().slice(0, 4);
+    const ships = engine.getShips().filter((s) => !s.hidden).slice(0, 4);
     if (ships.length === 0) {
-        putOverlayText(rows - 1, 1, 'Idle · press m for demo', '#64748b');
+        putOverlayText(rows - 1, 1, 'Idle · waiting for subagents', '#64748b');
     } else {
         const startRow = Math.max(0, rows - ships.length);
         const maxAct = Math.max(10, Math.floor(cols * 0.42));
@@ -188,7 +186,7 @@ function drawFrame() {
         });
     }
 
-    const hint = engine.demoMode ? 'm:live · L/e/f/d · q:quit' : 'm:demo · q:quit';
+    const hint = 'arrows · +/- · q:quit';
     if (cols > hint.length + 4) {
         putOverlayText(rows - 1, cols - hint.length - 1, hint, '#475569');
     }

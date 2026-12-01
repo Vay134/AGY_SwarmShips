@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+    <rect x="2" y="2" width="60" height="60" rx="14" fill="#070b14" stroke="#1e293b" stroke-width="2" />
+    <!-- Subtle background stars -->
+    <circle cx="14" cy="15" r="1.1" fill="#475569" />
+    <circle cx="51" cy="18" r="1.0" fill="#475569" />
+    <circle cx="12" cy="48" r="0.9" fill="#334155" />
+    <circle cx="53" cy="46" r="1.1" fill="#334155" />
+
+    <!-- Capital Carrier armored wedge hull -->
+    <polygon points="32,12 46,44 32,39" fill="#cbd5e1" />
+    <polygon points="32,12 18,44 32,39" fill="#94a3b8" />
+    <polygon points="32,39 46,44 41,47 32,44" fill="#64748b" />
+    <polygon points="32,39 18,44 23,47 32,44" fill="#475569" />
+
+    <!-- Glowing cyan bridge & stern ion engines -->
+    <rect x="28" y="30" width="8" height="2.6" rx="1.2" fill="#38bdf8" />
+    <circle cx="26" cy="47.5" r="1.8" fill="#38bdf8" />
+    <circle cx="32" cy="48.5" r="2.1" fill="#7dd3fc" />
+    <circle cx="38" cy="47.5" r="1.8" fill="#38bdf8" />
+
+    <!-- Flanking escort ships (pi, oc, agy) -->
+    <polygon points="15,24 19,29 15,28 11,29" fill="#38bdf8" />
+    <polygon points="49,25 53,30 49,29 45,30" fill="#a78bfa" />
+    <polygon points="48,40 51.5,44.5 48,43.5 44.5,44.5" fill="#34d399" />
+</svg>

@@ -30,11 +30,16 @@ test('SwarmEngine renders Capital Carrier and syncs live fleet transitions', () 
         repo: 'demo-repo',
         wave: 1,
         ships: [
-            { id: 'pi:w1:auth', callsign: 'auth', fleet: 'pi', hull: 'interceptor', state: 'docking', action: 'escort formation (OK)' }
+            { id: 'pi:w1:auth', callsign: 'auth', fleet: 'pi', hull: 'interceptor', state: 'docking', action: 'docked · ready' }
         ]
     });
+    const departingApi = engine.getShips().find((s) => s.callsign === 'api');
+    assert.ok(departingApi && departingApi.mode === 'docking' && departingApi.despawnAfterDock);
+
+    for (let i = 0; i < 240; i++) engine.step(0.04);
     assert.equal(engine.getShips().length, 1);
     assert.equal(engine.getShips()[0].mode, 'docking');
+    assert.equal(engine.getShips()[0].hidden, true);
 });
 
 test('SwarmEngine demo mode supports launch, engage, fallback, and dock', () => {
