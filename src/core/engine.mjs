@@ -105,6 +105,76 @@ export class SwarmEngine {
         this.comets = [];
         this.cometCooldown = 3.5 + Math.random() * 4.0;
 
+        // Experimental ambient deep-space ecosystem
+        this.nebulaWisps = [];
+        const nebulaCenters = [
+            { x: -30, y: 12, z: 34, color: '#312e81' },
+            { x: 28, y: -13, z: 30, color: '#1e3a5f' },
+            { x: -6, y: 16, z: 40, color: '#3b0764' }
+        ];
+        for (const c of nebulaCenters) {
+            for (let i = 0; i < 16; i++) {
+                this.nebulaWisps.push({
+                    x: c.x + (Math.random() - 0.5) * 18,
+                    y: c.y + (Math.random() - 0.5) * 10,
+                    z: c.z + (Math.random() - 0.5) * 14,
+                    vz: -(0.35 + Math.random() * 0.3),
+                    glyph: Math.random() < 0.5 ? '.' : (Math.random() < 0.65 ? ':' : '~'),
+                    color: c.color
+                });
+            }
+        }
+
+        this.warpFlashes = [];
+        this.warpCooldown = 5.0 + Math.random() * 5.0;
+        this.meteorCooldown = 8.0 + Math.random() * 6.0;
+
+        this.buoys = [];
+        for (let i = 0; i < 3; i++) {
+            this.buoys.push(this._makeBuoy(true, i));
+        }
+
+        // Continuous non-event deep-space presence
+        this.dustBand = [];
+        const bandTilt = 0.48;
+        const ct = Math.cos(bandTilt);
+        const st = Math.sin(bandTilt);
+        for (let i = 0; i < 56; i++) {
+            const ang = (i / 56) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+            const rad = 45 + (Math.random() - 0.5) * 6;
+            const bx = Math.cos(ang) * rad;
+            const by0 = (Math.random() - 0.5) * 7;
+            const bz0 = Math.sin(ang) * rad;
+            this.dustBand.push({
+                x: bx,
+                y: by0 * ct - bz0 * st,
+                z: by0 * st + bz0 * ct,
+                glyph: Math.random() < 0.65 ? '.' : ',',
+                color: Math.random() < 0.6 ? '#1e293b' : '#334155'
+            });
+        }
+
+        this.station = {
+            x: 24,
+            y: -12,
+            z: 32,
+            r: 3.1,
+            vz: -0.55,
+            spin: 0,
+            tilt: 0.65
+        };
+
+        this.pulsar = {
+            x: -32,
+            y: 16,
+            z: 42,
+            spin: 0
+        };
+
+        // Passing foreign swarm convoys
+        this.passingSwarms = [];
+        this.swarmCooldown = 5.5;
+
         this.shipMap = new Map();
         this.particles = [];
         this.lasers = [];
@@ -133,6 +203,114 @@ export class SwarmEngine {
             vRotY: (Math.random() - 0.5) * 1.8,
             color: Math.random() < 0.5 ? '#64748b' : '#475569'
         };
+    }
+
+    _makeBuoy(randomZ = false, idx = 0) {
+        const side = idx % 2 === 0 ? -1 : 1;
+        return {
+            x: side * (24 + Math.random() * 10),
+            y: (Math.random() - 0.5) * 18,
+            z: randomZ ? ((Math.random() - 0.5) * 70) : (42 + Math.random() * 10),
+            vz: -(1.1 + Math.random() * 0.7),
+            phase: Math.random() * Math.PI * 2,
+            beaconColor: idx % 2 === 0 ? '#f59e0b' : '#38bdf8'
+        };
+    }
+
+    _spawnWarpFlash() {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        this.warpFlashes.push({
+            x: side * (18 + Math.random() * 18),
+            y: (Math.random() - 0.5) * 28,
+            z: 24 + Math.random() * 18,
+            age: 0,
+            maxLife: 1.15
+        });
+    }
+
+    _spawnMeteorShower() {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const baseX = side * (30 + Math.random() * 10);
+        const baseY = (Math.random() - 0.5) * 20;
+        const baseZ = 22 + Math.random() * 16;
+        const vx = -side * (28 + Math.random() * 10);
+        const vy = -6 + (Math.random() - 0.5) * 8;
+        const vz = -(10 + Math.random() * 6);
+        const count = 4 + Math.floor(Math.random() * 3);
+        const color = Math.random() < 0.5 ? '#fde68a' : '#7dd3fc';
+
+        for (let i = 0; i < count; i++) {
+            this.comets.push({
+                x: baseX + (Math.random() - 0.5) * 10,
+                y: baseY + (Math.random() - 0.5) * 8,
+                z: baseZ + (Math.random() - 0.5) * 8,
+                vx: vx + (Math.random() - 0.5) * 3,
+                vy: vy + (Math.random() - 0.5) * 2,
+                vz: vz + (Math.random() - 0.5) * 2,
+                life: 1.4 + Math.random() * 0.7,
+                color,
+                trail: []
+            });
+        }
+    }
+
+    _spawnPassingSwarm() {
+        const oppositeCourse = Math.random() < 0.55;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const count = 4 + Math.floor(Math.random() * 3);
+
+        let lx;
+        let ly;
+        let lz;
+        let vx;
+        let vy;
+        let vz;
+
+        if (oppositeCourse) {
+            lx = side * (18 + Math.random() * 10);
+            ly = (Math.random() - 0.5) * 20;
+            lz = 46;
+            vx = (Math.random() - 0.5) * 3;
+            vy = (Math.random() - 0.5) * 2;
+            vz = -(22 + Math.random() * 6);
+        } else {
+            lx = side * 38;
+            ly = (Math.random() - 0.5) * 24;
+            lz = 16 + Math.random() * 18;
+            vx = -side * (22 + Math.random() * 6);
+            vy = (Math.random() - 0.5) * 6;
+            vz = -(6 + Math.random() * 6);
+        }
+
+        const [fx, fy, fz] = norm3(vx, vy, vz);
+        let [rx, ry, rz] = cross3(0, 1, 0, fx, fy, fz);
+        if (Math.hypot(rx, ry, rz) < 0.01) [rx, ry, rz] = [1, 0, 0];
+        else [rx, ry, rz] = norm3(rx, ry, rz);
+
+        const ships = [];
+        for (let i = 0; i < count; i++) {
+            const rank = Math.ceil(i / 2);
+            const wing = i === 0 ? 0 : (i % 2 === 1 ? -1 : 1);
+            const lat = wing * rank * 2.4;
+            const back = -rank * 2.2;
+            const elev = (i % 2 === 0 ? 0.5 : -0.5) * rank * 0.4;
+            ships.push({
+                x: lx + rx * lat + fx * back,
+                y: ly + ry * lat + fy * back + elev,
+                z: lz + rz * lat + fz * back,
+                vx,
+                vy,
+                vz,
+                trail: []
+            });
+        }
+
+        this.passingSwarms.push({
+            ships,
+            life: oppositeCourse ? 4.4 : 3.8,
+            hullColor: '#94a3b8',
+            trailColor: Math.random() < 0.5 ? '#f59e0b' : '#64748b'
+        });
     }
 
     _spawnComet() {
@@ -531,11 +709,16 @@ export class SwarmEngine {
             }
         }
 
-        // Update occasional shooting comets
+        // Update occasional shooting comets & micro-meteor showers
         this.cometCooldown -= clampedDt;
         if (this.cometCooldown <= 0) {
             this._spawnComet();
             this.cometCooldown = 4.5 + Math.random() * 5.0;
+        }
+        this.meteorCooldown -= clampedDt;
+        if (this.meteorCooldown <= 0) {
+            this._spawnMeteorShower();
+            this.meteorCooldown = 9.0 + Math.random() * 6.0;
         }
         for (let i = this.comets.length - 1; i >= 0; i--) {
             const c = this.comets[i];
@@ -546,6 +729,68 @@ export class SwarmEngine {
             c.trail.unshift({ x: c.x, y: c.y, z: c.z });
             if (c.trail.length > 7) c.trail.pop();
             if (c.life <= 0) this.comets.splice(i, 1);
+        }
+
+        // Update drifting nebula wisps
+        for (const w of this.nebulaWisps) {
+            w.z += w.vz * clampedDt;
+            if (w.z < -40) {
+                w.z = 44;
+                w.x = (Math.random() - 0.5) * 76;
+                w.y = (Math.random() - 0.5) * 38;
+            }
+        }
+
+        // Update distant hyperspace / warp flashes
+        this.warpCooldown -= clampedDt;
+        if (this.warpCooldown <= 0) {
+            this._spawnWarpFlash();
+            this.warpCooldown = 7.0 + Math.random() * 6.0;
+        }
+        for (let i = this.warpFlashes.length - 1; i >= 0; i--) {
+            const wf = this.warpFlashes[i];
+            wf.age += clampedDt;
+            if (wf.age >= wf.maxLife) this.warpFlashes.splice(i, 1);
+        }
+
+        // Update outer-rim relay buoys
+        for (let i = 0; i < this.buoys.length; i++) {
+            const b = this.buoys[i];
+            b.z += b.vz * clampedDt;
+            if (b.z < -42) {
+                this.buoys[i] = this._makeBuoy(false, i);
+            }
+        }
+
+        // Update distant orbital ring station & pulsar
+        this.station.z += this.station.vz * clampedDt;
+        this.station.spin += 0.32 * clampedDt;
+        if (this.station.z < -42) {
+            this.station.z = 44;
+            this.station.x = (this.station.x > 0 ? -1 : 1) * (20 + Math.random() * 10);
+            this.station.y = (Math.random() - 0.5) * 20;
+        }
+        this.pulsar.spin += 0.85 * clampedDt;
+
+        // Update passing foreign swarm convoys
+        this.swarmCooldown -= clampedDt;
+        if (this.swarmCooldown <= 0) {
+            this._spawnPassingSwarm();
+            this.swarmCooldown = 14.0 + Math.random() * 8.0;
+        }
+        for (let i = this.passingSwarms.length - 1; i >= 0; i--) {
+            const sw = this.passingSwarms[i];
+            sw.life -= clampedDt;
+            for (const fs of sw.ships) {
+                fs.x += fs.vx * clampedDt;
+                fs.y += fs.vy * clampedDt;
+                fs.z += fs.vz * clampedDt;
+                if (this.frameTick % 2 === 0) {
+                    fs.trail.unshift({ x: fs.x, y: fs.y, z: fs.z });
+                    if (fs.trail.length > 6) fs.trail.pop();
+                }
+            }
+            if (sw.life <= 0) this.passingSwarms.splice(i, 1);
         }
 
         const ships = this.getShips();
@@ -801,18 +1046,95 @@ export class SwarmEngine {
         }
     }
 
-    _drawPlanetRings(px, py, pz, rInner, rOuter, tilt, spin) {
+    _drawPlanetRings(px, py, pz, rInner, rOuter, tilt, spin, t = 0) {
         const ct = Math.cos(tilt);
         const st = Math.sin(tilt);
         for (let r = rInner; r <= rOuter; r += 0.9) {
-            const chCode = r < (rInner + rOuter) * 0.5 ? 126 : 45; // '~' inner, '-' outer
-            const color = r < (rInner + rOuter) * 0.5 ? '#64748b' : '#475569';
+            const isInner = r < (rInner + rOuter) * 0.5;
             for (let a = 0; a < Math.PI * 2; a += 0.14) {
+                const shimmer = Math.sin(a * 3 - t * 1.4) > 0.72;
+                const chCode = shimmer ? 42 : (isInner ? 126 : 45);
+                const color = shimmer ? '#94a3b8' : (isInner ? '#64748b' : '#475569');
                 const rx = Math.cos(a + spin) * r;
                 const rz = Math.sin(a + spin) * r;
                 const wy = rz * st;
                 const wz = rz * ct;
                 this._plot3D(px + rx, py + wy, pz + wz, chCode, color);
+            }
+        }
+    }
+
+    _drawStation(st) {
+        const ct = Math.cos(st.tilt);
+        const stSin = Math.sin(st.tilt);
+        for (let a = 0; a < Math.PI * 2; a += 0.24) {
+            const rx = Math.cos(a + st.spin) * st.r;
+            const rz = Math.sin(a + st.spin) * st.r;
+            const wy = rz * stSin;
+            const wz = rz * ct;
+            this._plot3D(st.x + rx, st.y + wy, st.z + wz, 61, '#64748b');
+        }
+        // Central hub spire & warm window pips
+        for (let dy = -1.4; dy <= 1.4; dy += 0.7) {
+            this._plot3D(st.x, st.y + dy, st.z, 124, '#475569');
+        }
+        for (let k = 0; k < 4; k++) {
+            const a = st.spin + (k * Math.PI) / 2;
+            const rx = Math.cos(a) * st.r;
+            const rz = Math.sin(a) * st.r;
+            this._plot3D(st.x + rx, st.y + rz * stSin, st.z + rz * ct, 42, '#f59e0b');
+        }
+    }
+
+    _drawPulsar(p, t) {
+        const pulse = Math.sin(t * 3.4) > 0.2;
+        this._plot3D(p.x, p.y, p.z, pulse ? 42 : 43, '#e0f2fe');
+        const ca = Math.cos(p.spin);
+        const sa = Math.sin(p.spin);
+        for (let d = 1.1; d <= 4.4; d += 1.1) {
+            const code = d < 2.5 ? 58 : 46;
+            this._plot3D(p.x + ca * d, p.y + sa * d, p.z, code, '#38bdf8');
+            this._plot3D(p.x - ca * d, p.y - sa * d, p.z, code, '#38bdf8');
+        }
+    }
+
+    _drawMiniShip3D(ship, color) {
+        const mesh = MESHES.interceptor;
+        const [fx, fy, fz] = norm3(ship.vx, ship.vy, ship.vz);
+        let [rx, ry, rz] = cross3(0, 1, 0, fx, fy, fz);
+        if (Math.hypot(rx, ry, rz) < 0.01) [rx, ry, rz] = [1, 0, 0];
+        else [rx, ry, rz] = norm3(rx, ry, rz);
+        const [ux, uy, uz] = cross3(fx, fy, fz, rx, ry, rz);
+
+        const sc = 0.48;
+        const toWorld = (p) => [
+            ship.x + (p[0] * rx + p[1] * ux + p[2] * fx) * sc,
+            ship.y + (p[0] * ry + p[1] * uy + p[2] * fy) * sc,
+            ship.z + (p[0] * rz + p[1] * uz + p[2] * fz) * sc
+        ];
+
+        for (const tri of mesh) {
+            const a = toWorld(tri[0]);
+            const b = toWorld(tri[1]);
+            const c = toWorld(tri[2]);
+            const [nx, ny, nz] = norm3(...cross3(
+                b[0] - a[0], b[1] - a[1], b[2] - a[2],
+                c[0] - a[0], c[1] - a[1], c[2] - a[2]
+            ));
+            const code = this._shadeCharCode(nx, ny, nz, 0.05);
+            const steps = 3;
+            for (let i = 0; i <= steps; i++) {
+                for (let j = 0; j <= steps - i; j++) {
+                    const u = i / steps;
+                    const v = j / steps;
+                    const w = 1 - u - v;
+                    this._plot3D(
+                        a[0] * u + b[0] * v + c[0] * w,
+                        a[1] * u + b[1] * v + c[1] * w,
+                        a[2] * u + b[2] * v + c[2] * w,
+                        code, color
+                    );
+                }
             }
         }
     }
@@ -1041,14 +1363,36 @@ export class SwarmEngine {
         this.chBuf.fill(0);
 
         // 1. Cruising Starfield & Moving Galactic Bodies
+        for (const db of this.dustBand) {
+            this._plot3D(db.x, db.y, db.z, db.glyph.charCodeAt(0), db.color);
+        }
+        for (const w of this.nebulaWisps) {
+            this._plot3D(w.x, w.y, w.z, w.glyph.charCodeAt(0), w.color);
+        }
         for (const st of this.stars) {
             this._plot3D(st.x, st.y, st.z, st.glyph.charCodeAt(0), '#334155');
+        }
+
+        // Distant Pulsar & Rotating Orbital Ring Station
+        this._drawPulsar(this.pulsar, t);
+        this._drawStation(this.station);
+
+        // Passing Foreign Swarm Convoys
+        const foreignTrailCodes = [42, 58, 46, 46, 46, 46];
+        for (const sw of this.passingSwarms) {
+            for (const fs of sw.ships) {
+                for (let i = 1; i < fs.trail.length; i++) {
+                    const tr = fs.trail[i];
+                    this._plot3D(tr.x, tr.y, tr.z, foreignTrailCodes[i] || 46, sw.trailColor);
+                }
+                this._drawMiniShip3D(fs, sw.hullColor);
+            }
         }
 
         // Ringed Gas Giant + Orbiting Moon
         const gg = this.gasGiant;
         this._drawPlanet(gg.x, gg.y, gg.z, gg.r, '#475569', 0.17);
-        this._drawPlanetRings(gg.x, gg.y, gg.z, gg.r + 1.8, gg.r + 4.8, gg.ringTilt + Math.sin(t * 0.15) * 0.06, gg.spin);
+        this._drawPlanetRings(gg.x, gg.y, gg.z, gg.r + 1.8, gg.r + 4.8, gg.ringTilt + Math.sin(t * 0.15) * 0.06, gg.spin, t);
 
         const mx = gg.x + Math.cos(this.moon.angle) * this.moon.orbitR;
         const my = gg.y + Math.sin(this.moon.angle) * this.moon.orbitR * Math.sin(this.moon.incl);
@@ -1064,12 +1408,36 @@ export class SwarmEngine {
             this._drawAsteroid(ast);
         }
 
-        // Streaking Comets
+        // Outer-rim Relay Buoys with blinking navigation beacons
+        for (const b of this.buoys) {
+            this._plot3D(b.x, b.y, b.z, 111, '#475569');
+            this._plot3D(b.x - 0.6, b.y, b.z, 45, '#334155');
+            this._plot3D(b.x + 0.6, b.y, b.z, 45, '#334155');
+            if (Math.sin(t * 2.6 + b.phase) > 0.65) {
+                this._plot3D(b.x, b.y + 0.7, b.z, 42, b.beaconColor);
+            }
+        }
+
+        // Distant Hyperspace / Warp Flashes
+        for (const wf of this.warpFlashes) {
+            const p = wf.age / wf.maxLife;
+            const spread = 0.6 + p * 3.8;
+            const col = p < 0.35 ? '#e0f2fe' : '#38bdf8';
+            const coreCode = p < 0.25 ? 64 : (p < 0.6 ? 42 : 43);
+            this._plot3D(wf.x, wf.y, wf.z, coreCode, col);
+            this._plot3D(wf.x - spread, wf.y, wf.z, 45, col);
+            this._plot3D(wf.x + spread, wf.y, wf.z, 45, col);
+            this._plot3D(wf.x, wf.y - spread * 0.7, wf.z, 124, col);
+            this._plot3D(wf.x, wf.y + spread * 0.7, wf.z, 124, col);
+        }
+
+        // Streaking Comets & Micro-Meteor Showers
         const cometCodes = [64, 42, 126, 58, 46, 46, 46];
         for (const c of this.comets) {
             for (let i = 0; i < c.trail.length; i++) {
                 const pt = c.trail[i];
-                this._plot3D(pt.x, pt.y, pt.z, cometCodes[i] || 46, i < 2 ? '#bae6fd' : '#38bdf8');
+                const col = c.color || (i < 2 ? '#bae6fd' : '#38bdf8');
+                this._plot3D(pt.x, pt.y, pt.z, cometCodes[i] || 46, col);
             }
         }
 
