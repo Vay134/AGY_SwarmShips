@@ -1,0 +1,23 @@
+{
+  "name": "agy-swarm-ships",
+  "version": "0.1.0",
+  "description": "3D Z-buffered ASCII Capital Carrier & multi-fleet space-swarm visualizer for Antigravity CLI and Desktop.",
+  "type": "module",
+  "bin": {
+    "swarm-ships": "./src/tui/index.mjs"
+  },
+  "scripts": {
+    "tui": "node src/tui/index.mjs",
+    "tui:demo": "node src/tui/index.mjs --demo",
+    "build:desktop": "node scripts/build-desktop.mjs",
+    "mcp": "node src/mcp/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "latest",
+    "@modelcontextprotocol/sdk": "latest"
+  },
+  "devDependencies": {
+    "esbuild": "latest"
+  }
+}
