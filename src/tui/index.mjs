@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadConfig } from '../core/config.mjs';
 import { SwarmEngine } from '../core/engine.mjs';
 import { TelemetryCollector } from '../telemetry/collector.mjs';
 
@@ -93,21 +94,22 @@ if (!headless) {
         process.stdin.resume();
         process.stdin.setEncoding('utf8');
         process.stdin.on('data', (key) => {
+            const dir = loadConfig().invertOrbit ? 1 : -1;
             if (key === '\u0003' || key === 'q' || key === 'Q') {
                 cleanup();
                 process.exit(0);
             } else if (key === '\x1b[D' || key === 'h') {
                 engine.autoOrbit = false;
-                engine.orbitBy(-0.12, 0);
+                engine.orbitBy(-0.12 * dir, 0);
             } else if (key === '\x1b[C' || key === 'l') {
                 engine.autoOrbit = false;
-                engine.orbitBy(0.12, 0);
+                engine.orbitBy(0.12 * dir, 0);
             } else if (key === '\x1b[A' || key === 'k') {
                 engine.autoOrbit = false;
-                engine.orbitBy(0, -0.09);
+                engine.orbitBy(0, 0.09 * dir);
             } else if (key === '\x1b[B' || key === 'j') {
                 engine.autoOrbit = false;
-                engine.orbitBy(0, 0.09);
+                engine.orbitBy(0, -0.09 * dir);
             } else if (key === '+' || key === '=') {
                 engine.zoomBy(-2);
             } else if (key === '-' || key === '_') {

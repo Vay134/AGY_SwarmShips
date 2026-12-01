@@ -62,6 +62,18 @@ swarm-ships
 
 **Controls:** `arrows` / `hjkl` orbit · `+` / `-` zoom · `r` reset camera · `q` quit.
 
+## Configuration
+
+Camera orbit direction defaults to **standard (Windows)** orbit (`invertOrbit: false`). To switch to **inverted / macOS "Natural"** drag orbit, create `~/.gemini/config/swarm-ships.json`:
+
+```json
+{
+  "invertOrbit": true
+}
+```
+
+Or set the environment variable `SWARM_SHIPS_INVERT_ORBIT=true` (in your shell for CLI, or under `"env"` in `mcp_config.json` for Desktop).
+
 ## Architecture
 
 ```text

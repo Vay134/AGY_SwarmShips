@@ -21,6 +21,7 @@ const engine = new SwarmEngine({ cols: 140, rows: 40, aspect: ASPECT, demo: fals
 
 let connected = false;
 let pollInFlight = false;
+let invertOrbit = false;
 
 function formatDuration(ms) {
     const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -65,7 +66,8 @@ wrap.addEventListener('pointermove', (e) => {
     const dy = e.clientY - dragLastY;
     dragLastX = e.clientX;
     dragLastY = e.clientY;
-    engine.orbitBy(dx * 0.008, dy * 0.008);
+    const dir = invertOrbit ? 1 : -1;
+    engine.orbitBy(dx * 0.008 * dir, -dy * 0.008 * dir);
 });
 wrap.addEventListener('pointerup', (e) => {
     dragging = false;
@@ -82,6 +84,9 @@ const app = new App({ name: 'Swarm Ships', version: '0.1.0' }, {});
 
 app.ontoolresult = (result) => {
     if (result?.structuredContent) {
+        if (result.structuredContent.config) {
+            invertOrbit = Boolean(result.structuredContent.config.invertOrbit);
+        }
         engine.syncFleet(result.structuredContent);
     }
 };
@@ -110,6 +115,9 @@ async function pollLive() {
     try {
         const res = await app.callServerTool({ name: 'poll_swarm_state', arguments: {} });
         if (res?.structuredContent) {
+            if (res.structuredContent.config) {
+                invertOrbit = Boolean(res.structuredContent.config.invertOrbit);
+            }
             engine.syncFleet(res.structuredContent);
         }
     } catch {

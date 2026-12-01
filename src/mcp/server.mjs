@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { loadConfig } from '../core/config.mjs';
 import { TelemetryCollector } from '../telemetry/collector.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -71,7 +72,7 @@ server.registerTool(
             : 'Swarm Ships HUD opened: Carrier cruising on autopilot (no active waves detected).';
         return {
             content: [{ type: 'text', text: summary }],
-            structuredContent: snapshot
+            structuredContent: { ...snapshot, config: loadConfig() }
         };
     }
 );
@@ -91,7 +92,7 @@ server.registerTool(
         const snapshot = collector.poll();
         return {
             content: [{ type: 'text', text: `${snapshot.ships.length} ships` }],
-            structuredContent: snapshot
+            structuredContent: { ...snapshot, config: loadConfig() }
         };
     }
 );
